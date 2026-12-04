@@ -801,7 +801,11 @@ function renderTradePanel(viewState:PlayerView){
   const bundleCards=(bundle:Partial<Record<Resource,number>>)=>{const row=element('div','trade-bundle');for(const resource of resources){const count=bundle[resource]??0;if(count){const chip=element('span','trade-bundle-chip');chip.append(resourceIcon(resource),document.createTextNode(`${count} ${RESOURCE_NAMES[resource]}`));row.append(chip);}}if(!row.childElementCount)row.append(element('span','muted','Geen kaarten'));return row;};
   function editor(counter?:{offerId:number;partnerId:string}){
     const form=element('form','trade-editor');form.noValidate=true;const giveCounts=new Map<Resource,ResourceCounter>(),wantCounts=new Map<Resource,ResourceCounter>();
-    for(const [side,label,fields,maxFor,draft] of [['give','Jij biedt',giveCounts,(resource:Resource)=>viewState.ownResources[resource],tradeDraftGive],['want','Je vraagt',wantCounts,()=>19,tradeDraftWant]] as const){
+    // A single accepting player must hand over everything asked, so asking more than the largest
+    // opposing hand (the partner's hand for a counter) can never be accepted.
+    const askablePlayers=viewState.players.filter(player=>counter?player.id===counter.partnerId:player.id!==viewState.playerId);
+    const wantMax=Math.max(0,...askablePlayers.map(player=>player.resourceCount));
+    for(const [side,label,fields,maxFor,draft] of [['give','Jij biedt',giveCounts,(resource:Resource)=>viewState.ownResources[resource],tradeDraftGive],['want','Je vraagt',wantCounts,()=>wantMax,tradeDraftWant]] as const){
       const group=element('fieldset',`trade-resource-group trade-${side}`);group.append(element('legend','',label));
       for(const resource of resources){const {row,counter:count}=resourceCounter(RESOURCE_NAMES[resource]??resource,maxFor(resource),`Minder ${RESOURCE_NAMES[resource]} ${side==='give'?'geven':'vragen'}`,`Meer ${RESOURCE_NAMES[resource]} ${side==='give'?'geven':'vragen'}`,update,side==='give'?`${viewState.ownResources[resource]??0} in hand`:undefined,counter?0:draft[resource]??0,resource);fields.set(resource,count);group.append(row);}
       form.append(group);

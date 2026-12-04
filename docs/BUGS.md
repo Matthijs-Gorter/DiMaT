@@ -16,7 +16,6 @@ Severity: **high** = breaks play or loses state; **medium** = wrong or confusing
 | O7 | medium | `scripts/sim.ts` | `simulateGame` only accepts 3 or 4 players, while rooms and `createGame` accept 2–8. The 5–8 player paths have no full-game simulation. | Extend the sim and the README matrix options. |
 | O8 | medium | server seats | A human whose browser lost its stored seat token cannot reclaim the seat (`ROOM_FULL`). There is no host-side seat reset. | Feature gap with player-visible impact. |
 | O9 | low | web trade panel | The bank-trade ratio shown in the UI (`ratioFor`) re-implements the engine's harbor rule on the client. It shows the right value today but can drift from the engine. | Add the ratio to the `maritimeTrade` legal action or the view. |
-| O10 | low | web trade panel | The "Je vraagt" counters are capped at 19, but map games scale the bank to the number of land tiles. | Cap at the current bank amount instead. |
 | O11 | low | web accessibility | The trade dialog has `aria-modal` but no focus trap; focus can tab behind the overlay. Buttons lose keyboard focus on every re-render (only inputs and selects with `data-ui-key` keep it). | |
 | O12 | low | web performance | `render()` rebuilds the complete DOM, including the SVG board, on every server message. | Fine for the base board; consider keyed updates for large maps. |
 | O13 | low | docs | `docs/ARCHITECTURE.md` describes React and rule-module hooks; the client is plain DOM and river/bridge rules are inline in `game.ts` (AGENTS.md engine rule 5). | Documented as intent; refactor before Seafarers. |
@@ -60,6 +59,7 @@ Severity: **high** = breaks play or loses state; **medium** = wrong or confusing
 | F35 | medium | Bank trade used two text dropdowns with no visible ratio per resource. | Icon choice tiles (radio groups) with ratio, hand and bank counts, and a visual `4 × [icon] → 1 × [icon]` summary. |
 | F36 | low | The proposer's open offer showed only what they give, not what they ask or to whom. | Shows "Jij geeft", "Jij vraagt" and "Aan". |
 | F37 | low | The "⚒ Bouwen" button, and the award badges, used glyphs missing from the UI font (rendered as an empty box). | SVG icons. |
+| F39 | low | (was O10) The "Je vraagt" counters were capped at a fixed 19, unrelated to what anyone could give. | Capped at the largest hand among the other players (the partner's hand for a counter-offer); hand sizes are public. |
 
 ### Server (`apps/server/src/index.ts`)
 
