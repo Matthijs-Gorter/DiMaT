@@ -8,6 +8,7 @@ import { chooseRandomAction } from '@dimat/bots';
 import { mapDefinitionSchema, mapCodeSchema, clientMessageSchema, createRoomSchema, type BotStatus, type MapDefinitionInput, type RoomLifecycle, type ServerMessage } from '@dimat/protocol';
 import { BEGINNER_MAP_CODE, getBeginnerMap, validateMap } from '@dimat/maps';
 import { BotRunBudget, decisionActorIndex } from './bot-turn.js';
+import { GameStore, type StoredGame, type StoredGameMeta } from './game-store.js';
 
 type Seat={playerId:string;displayName:string;token:string;bot:boolean;level:0|1|2;lastSequence:number;lastChatAt?:number;botStatus?:BotStatus['status'];botReason?:string;decisionMs?:number;socket?:WebSocket};
 type Room={id:string;state:GameState;settings:GameSettings;actions:GameAction[];recentEvents:GameEvent[];seats:Seat[];lifecycle:RoomLifecycle;seed:number;startImmediately:boolean};
@@ -18,7 +19,7 @@ class RoomError extends Error {
 }
 
 const db=new DatabaseSync(process.env.DIMAT_DB??'dimat.sqlite');
-db.exec("CREATE TABLE IF NOT EXISTS games (id TEXT PRIMARY KEY, seed INTEGER NOT NULL, settings TEXT NOT NULL, actions TEXT NOT NULL, seats TEXT NOT NULL DEFAULT '[]', lifecycle TEXT NOT NULL DEFAULT 'lobby', updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
+const store=new GameStore(db);
 db.exec("CREATE TABLE IF NOT EXISTS maps (id TEXT PRIMARY KEY, share_code TEXT NOT NULL UNIQUE, definition TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
 try{db.exec("ALTER TABLE games ADD COLUMN lifecycle TEXT NOT NULL DEFAULT 'lobby'");}catch(error){if(!String(error).includes('duplicate column name'))throw error;}
 const rooms=new Map<string,Room>();
@@ -111,10 +112,10 @@ app.get('/api/rooms/:id',async(req,reply)=>{
 function publicRoom(room:Room):ServerMessage{
   return {type:'room',roomId:room.id,lifecycle:room.lifecycle,seats:room.seats.map(({playerId,displayName,bot})=>({playerId,displayName,bot})),botStatuses:room.seats.filter(seat=>seat.bot).map(seat=>({playerId:seat.playerId,status:seat.botStatus??'idle',...(seat.botReason?{reason:seat.botReason}:{}),...(seat.decisionMs!==undefined?{decisionMs:seat.decisionMs}:{})}))};
 }
-function persist(room:Room){
-  db.prepare('INSERT INTO games(id,seed,settings,actions,seats,lifecycle,updated_at) VALUES(?,?,?,?,?,?,CURRENT_TIMESTAMP) ON CONFLICT(id) DO UPDATE SET seed=excluded.seed,settings=excluded.settings,actions=excluded.actions,seats=excluded.seats,lifecycle=excluded.lifecycle,updated_at=CURRENT_TIMESTAMP')
-    .run(room.id,room.seed,JSON.stringify(room.settings),JSON.stringify(room.actions),JSON.stringify(room.seats.map(({playerId,displayName,token,bot,level,lastSequence})=>({playerId,displayName,token,bot,level,lastSequence}))),room.lifecycle);
+function storedMeta(room:Room):StoredGameMeta{
+  return {id:room.id,seed:room.seed,settings:room.settings,seats:room.seats.map(({playerId,displayName,token,bot,level,lastSequence})=>({playerId,displayName,token,bot,level,lastSequence})),lifecycle:room.lifecycle};
 }
+function persist(room:Room){store.saveMeta(storedMeta(room));}
 function send(ws:WebSocket|undefined,msg:ServerMessage){if(ws?.readyState===WebSocket.OPEN)ws.send(JSON.stringify(msg));}
 function broadcastRoom(room:Room){const msg=publicRoom(room);for(const seat of room.seats)send(seat.socket,msg);}
 function sendPrivateView(room:Room,seat:Seat){
@@ -154,7 +155,7 @@ function transition(room:Room,action:GameAction,outcome:'human'|'bot'='human',cl
   const previous=new Map(room.seats.filter(s=>!s.bot).map(s=>[s.playerId,viewFor(room.state,s.playerId)]));
   const result=apply(room.state,action);room.state=result.state;room.actions.push(action);room.recentEvents.push(...result.events);room.recentEvents=room.recentEvents.slice(-50);
   if(room.state.phase==='finished')room.lifecycle='finished';
-  persist(room);broadcastUpdate(room,result.events,room.actions.length-1,previous,clientSequence,action.playerId);
+  store.appendAction(storedMeta(room),room.actions.length-1,action);broadcastUpdate(room,result.events,room.actions.length-1,previous,clientSequence,action.playerId);
   if(room.lifecycle==='finished'){broadcastRoom(room);for(const seat of room.seats)sendPrivateView(room,seat);}
   app.log.info({roomId:room.id,seatId:action.playerId,actionType:action.type,outcome:'accepted',actor:outcome,actionIndex:room.actions.length-1},'game action accepted');
 }
@@ -273,17 +274,18 @@ async function main(){
 void main();
 
 export function restoreSavedGames(){
-  const rows=db.prepare('SELECT id,seed,settings,actions,seats,lifecycle FROM games').all() as Array<{id:string;seed:number;settings:string;actions:string;seats:string;lifecycle:RoomLifecycle}>;
-  for(const row of rows){
+  for(const row of store.loadAll()){
+    if('error' in row){app.log.error({roomId:row.id,error:row.error},'skipping saved game that cannot be loaded');continue;}
     try{restoreRow(row);}
     catch(error){app.log.error({roomId:row.id,error:error instanceof Error?error.message:String(error)},'skipping saved game that cannot be restored');}
   }
 }
-function restoreRow(row:{id:string;seed:number;settings:string;actions:string;seats:string;lifecycle:RoomLifecycle}){
-  const settings=JSON.parse(row.settings) as GameSettings,actions=JSON.parse(row.actions) as GameAction[];
+function restoreRow(row:StoredGame){
+  const {settings,actions}=row;
   const state=replayGame({seed:row.seed,settings,actions});
-  const saved=JSON.parse(row.seats) as Array<Omit<Seat,'socket'>>;
+  const saved=row.seats as Array<Omit<Seat,'socket'>>;
   const seats=saved.map(s=>({...s,lastSequence:s.lastSequence??-1,...(s.bot?{botStatus:'idle' as const}:{})}));
-  const lifecycle:RoomLifecycle=state.phase==='finished'?'finished':row.lifecycle==='lobby'&&actions.length>0?'started':row.lifecycle;
+  const stored=row.lifecycle as RoomLifecycle;
+  const lifecycle:RoomLifecycle=state.phase==='finished'?'finished':stored==='lobby'&&actions.length>0?'started':stored;
   rooms.set(row.id,{id:row.id,state,settings,actions,recentEvents:[],seats,lifecycle,seed:row.seed,startImmediately:false});
 }
