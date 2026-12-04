@@ -4,24 +4,30 @@ A self-hosted, browser-based settlers-style board game for humans and bots. The 
 
 ## Fedora development setup
 
-Install Node.js 22 LTS and pnpm 11. Then from the repository root:
+Install Node.js and pnpm. The project targets Node 22 LTS; Fedora's packaged Node 26 also works (checked 2026-12-04). The system pnpm reads `packageManager` in `package.json` and switches to pnpm 11.25 by itself:
+
+    sudo dnf install nodejs pnpm
+
+Then from the repository root:
 
     pnpm install
     pnpm -r typecheck
     pnpm -r lint
     pnpm -r test
 
+Browser tests (`pnpm e2e`) use Playwright with the installed Google Chrome (`google-chrome-stable` from Google's Fedora repository) and start their own server on ports 3010/5174.
+
 Phase 1 provides the random-bot simulator: `pnpm sim --games 10000 --seed 1`. The map matrix runs one random-bot game for each map style: `pnpm sim --map-matrix --games 1 --seed 1`.
 
 ## Online play (Phase 2)
 
-Install dependencies, then run the server and web client in separate terminals:
+Install dependencies, then run `./start.sh` (starts both and stops both on Ctrl+C), or run the server and web client in separate terminals:
 
     pnpm install
     pnpm --filter @dimat/server dev
     pnpm --filter @dimat/web dev
 
-Open the Vite URL (normally `http://localhost:5173`). Choose one to eight human seats and zero to seven bots, with two to eight participants total. The host is the first human seat; other humans join from the invite URL before the game starts. From the map editor, generate and inspect a map, configure the same human/bot counts, then use **Start spel** to create a room with that exact map. Bots are server-managed participants. The game server listens on port 3000 and keeps SQLite action logs in `dimat.sqlite` (override with `DIMAT_DB`). Seat tokens are stored by the browser for reconnect. For a container deployment, review `compose.yaml`, then run `docker compose up --build`; the web entry point is port 8080. The example systemd unit and Tailscale/firewall notes are in `deploy/README.md`.
+Open the Vite URL (normally `http://localhost:5173`). Choose one to eight human seats and zero to seven bots, with two to eight participants total. The host is the first human seat; other humans join from the invite URL before the game starts. From the map editor, generate and inspect a map, configure the same human/bot counts, then use **Start spel** to create a room with that exact map. Bots are server-managed participants. The game server listens on port 3000 and keeps SQLite action logs in `dimat.sqlite` (override with `DIMAT_DB`). Seat tokens are stored by the browser for reconnect; after a dropped connection the client reconnects by itself with backoff. Opening the same seat in a second tab disconnects the first tab. For a container deployment, review `compose.yaml`, then run `docker compose up --build`; the web entry point is port 8080. The example systemd unit and Tailscale/firewall notes are in `deploy/README.md`.
 
 In the build phase, the active player can use **Ruilen** to offer resource bundles to selected players. Recipients can accept, decline, or make one counter-offer; bots respond to offers directed to them. Bank and harbor trades remain immediate. Domestic-trade bundle, consent, and counter-offer details are project assumptions documented in `docs/DECISIONS.md`.
 
