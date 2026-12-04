@@ -140,8 +140,9 @@ main.gx-main.gx-game[data-game-lifecycle]{
 }
 .gx-slot.small{width:auto;height:2.5rem;padding:.25rem .5rem}
 .gx-ricon{grid-row:1 / span 2;display:grid;place-items:center;width:1.5rem;height:1.5rem;color:var(--rc)}
-.gx-ricon svg{width:100%;height:100%;fill:currentColor;stroke:currentColor}
-.gx-ricon svg *{fill:currentColor;stroke:currentColor}
+.gx-ricon svg{width:100%;height:100%;fill:currentColor;stroke:none}
+.gx-ricon svg *{fill:currentColor;stroke:none}
+.gx-ricon svg .ri-line{fill:none;stroke:currentColor}
 .gx-slot-name{font-size:.72rem;line-height:1;color:var(--gx-dim);align-self:end}
 .gx-slot-count{font-size:1.3rem;font-weight:700;line-height:1;color:var(--gx-text);font-variant-numeric:lining-nums tabular-nums;align-self:start}
 .gx-slot.small .gx-slot-count{font-size:1.1rem}
@@ -769,7 +770,8 @@ html[data-theme="light"] .trade-modal {
 .harbor-badge.harbor-generic .harbor-marker,
 .harbor-badge.harbor-generic .map-harbor-marker { stroke: var(--dimat-gold, #c9a227); stroke-width: .06; }
 .harbor-icon { overflow: visible; pointer-events: none; }
-.harbor-icon * { fill: var(--rc); stroke: var(--rc); }
+.harbor-icon * { fill: var(--rc); stroke: none; }
+.harbor-icon .ri-line { fill: none; stroke: var(--rc); }
 .harbor-badge text { pointer-events: none; font-family: ui-sans-serif, system-ui, sans-serif; font-weight: 800; }
 .harbor-badge .harbor-any { font-weight: 600; opacity: .8; }
 .map-harbor-label { fill: var(--palette-teal-900-01, #12302f); }

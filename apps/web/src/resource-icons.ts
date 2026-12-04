@@ -1,15 +1,18 @@
 import type { BaseResource, Resource } from '@dimat/engine';
 
 /**
- * Resource pictograms (24×24 viewBox) shared by the HUD, the trade dialog, harbors on the game board,
- * the lobby map preview and the map editor, so every place shows the same symbol for a resource.
+ * Resource pictograms (24×24 viewBox). Rendering contract (see game-ui.css): every shape is filled with
+ * currentColor without a stroke, except `.ri-line` elements, which are stroked lines with their own width.
+ * Interior details are cut-outs (fill-rule evenodd) or gaps, so they work as one-colour silhouettes.
+ * Shared by the HUD, the trade dialog, harbors on the game board, the lobby map preview and the map
+ * editor, so every place shows the same symbol for a resource.
  */
 export const RESOURCE_SVG:Record<Resource,string>={
-  lumber:'<path d="M12 2.5 5.5 12H9l-3.5 5.5h13L15 12h3.5z"/><rect x="11" y="17" width="2" height="4.5" rx=".6"/>',
+  lumber:'<path d="M12 1.5 16.9 8.3Q14.2 7.3 12 7.7 9.8 7.3 7.1 8.3zM12 5.6 18.8 13.2Q15.2 12.1 12 12.5 8.8 12.1 5.2 13.2zM12 9.8 21 18.4Q16.4 17.1 12 17.5 7.6 17.1 3 18.4z"/><rect x="10.6" y="17" width="2.8" height="5" rx=".5"/>',
   brick:'<rect x="2.5" y="5" width="9" height="5" rx="1"/><rect x="12.5" y="5" width="9" height="5" rx="1"/><rect x="2.5" y="11.5" width="4.5" height="5" rx="1"/><rect x="8" y="11.5" width="8" height="5" rx="1"/><rect x="17" y="11.5" width="4.5" height="5" rx="1"/>',
-  wool:'<circle cx="8" cy="12" r="4"/><circle cx="13" cy="9" r="4.5"/><circle cx="17" cy="13" r="3.6"/><rect x="6.5" y="12" width="12" height="5" rx="2.5"/>',
-  grain:'<path d="M12 21V10" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round"/><ellipse cx="9" cy="10" rx="2" ry="3.2" transform="rotate(-28 9 10)"/><ellipse cx="15" cy="10" rx="2" ry="3.2" transform="rotate(28 15 10)"/><ellipse cx="9.3" cy="15.5" rx="2" ry="3.2" transform="rotate(-28 9.3 15.5)"/><ellipse cx="14.7" cy="15.5" rx="2" ry="3.2" transform="rotate(28 14.7 15.5)"/><ellipse cx="12" cy="5.5" rx="1.9" ry="3.2"/>',
-  ore:'<path d="M12 2.5 20.5 9 17.5 20h-11L3.5 9z"/>'
+  wool:'<path fill-rule="evenodd" d="M11 3a8.5 8.5 0 1 0 .01 0zM17.23 7.84A7.38 7.38 0 0 1 14.66 5.27L15.65 4.68A6.22 6.22 0 0 0 17.82 6.85zM18.03 11.02A9.97 9.97 0 0 1 11.48 4.47L12.57 4.12A8.83 8.83 0 0 0 18.38 9.93zM17.87 13.68A12.57 12.57 0 0 1 8.82 4.63L9.93 4.34A11.43 11.43 0 0 0 18.16 12.57zM16.88 16.11A15.17 15.17 0 0 1 6.39 5.62L7.5 5.31A14.03 14.03 0 0 0 17.19 15z"/><path class="ri-line" stroke-width="1.6" stroke-linecap="round" d="M17.2 17.4c1.3 1.7 2.7 2.6 4.8 2.3"/>',
+  grain:'<path class="ri-line" stroke-width="1.6" stroke-linecap="round" d="M12 21V10"/><ellipse cx="9" cy="10" rx="2" ry="3.2" transform="rotate(-28 9 10)"/><ellipse cx="15" cy="10" rx="2" ry="3.2" transform="rotate(28 15 10)"/><ellipse cx="9.3" cy="15.5" rx="2" ry="3.2" transform="rotate(-28 9.3 15.5)"/><ellipse cx="14.7" cy="15.5" rx="2" ry="3.2" transform="rotate(28 14.7 15.5)"/><ellipse cx="12" cy="5.5" rx="1.9" ry="3.2"/>',
+  ore:'<path d="M2.5 21 16 21 14.4 14.3H4.6z"/><path d="M5.1 13.3H14.7L18.8 9.2H9.4z"/><path d="M17 20.6 21.5 16.3 19.8 10 15.5 14.1z"/>'
 };
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
