@@ -5,6 +5,7 @@ import {
 } from '@dimat/maps';
 import { mapDefinitionSchema } from '@dimat/protocol';
 import { readApiJson } from './api-json.js';
+import { RESOURCE_LABELS, createHarborBadge } from './resource-icons.js';
 import { createTerrainTileVisual, mapHarborCenter, terrainTileColor } from './terrain-rendering.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -128,7 +129,7 @@ export function mountMapEditor(root: HTMLElement, onBack: () => void, onStartGam
   for (const [value, label] of toolNames) toolSelect.append(new Option(label, value));
   for (const kind of [...RESOURCES, 'desert', 'water'] as MapTileKind[]) terrain.append(new Option(kind, kind));
   for (const value of [2, 3, 4, 5, 6, 8, 9, 10, 11, 12]) number.append(new Option(String(value), String(value)));
-  for (const kind of ['generic', ...RESOURCES]) harborKind.append(new Option(kind, kind));
+  for (const kind of ['generic', ...RESOURCES]) harborKind.append(new Option(kind === 'generic' ? '3:1 — elke grondstof' : `2:1 — ${RESOURCE_LABELS[kind as keyof typeof RESOURCE_LABELS]}`, kind));
   avoidAdjacentRed.type = 'checkbox'; avoidAdjacentRed.checked = true; avoidAdjacentRed.setAttribute('aria-label', 'Geen aangrenzende rode nummers');
   toolSelect.setAttribute('aria-label', 'Bewerkgereedschap'); terrain.setAttribute('aria-label', 'Terreintype');
   number.setAttribute('aria-label', 'Tegelnummer'); harborKind.setAttribute('aria-label', 'Haventype');
@@ -317,12 +318,8 @@ export function mountMapEditor(root: HTMLElement, onBack: () => void, onStartGam
         const secondConnector = svgNode('line'); secondConnector.setAttribute('x1', String(bX)); secondConnector.setAttribute('y1', String(bY)); secondConnector.setAttribute('x2', String(mx)); secondConnector.setAttribute('y2', String(my)); secondConnector.setAttribute('class', 'harbor-connector'); marker.append(secondConnector);
         const hitArea = svgNode('circle'); hitArea.setAttribute('cx', String(mx)); hitArea.setAttribute('cy', String(my)); hitArea.setAttribute('r', '.55');
         hitArea.setAttribute('fill', 'transparent'); hitArea.setAttribute('pointer-events', 'all'); hitArea.setAttribute('class', 'map-harbor-hit'); marker.append(hitArea);
-        const circle = svgNode('circle'); circle.setAttribute('cx', String(mx)); circle.setAttribute('cy', String(my)); circle.setAttribute('r', harbor ? '.32' : '.22');
-        circle.setAttribute('class', 'map-harbor-marker'); marker.append(circle);
-        if (harbor) {
-          const label = svgNode('text'); label.setAttribute('x', String(mx)); label.setAttribute('y', String(my + .11)); label.setAttribute('text-anchor', 'middle');
-          label.setAttribute('class', 'map-harbor-label'); label.textContent = harbor.kind === 'generic' ? '3:1' : `2:1 ${harbor.kind.slice(0, 1).toUpperCase()}`; marker.append(label);
-        }
+        if (harbor) marker.append(createHarborBadge(mx, my, .34, harbor.kind, harbor.ratio, 'map-harbor-marker', 'map-harbor-label'));
+        else { const circle = svgNode('circle'); circle.setAttribute('cx', String(mx)); circle.setAttribute('cy', String(my)); circle.setAttribute('r', '.22'); circle.setAttribute('class', 'map-harbor-marker'); marker.append(circle); }
         marker.addEventListener('click', event => { event.stopPropagation(); onHarbor(tile.q, tile.r, side, harbor); }); svg.append(marker);
       }
     }

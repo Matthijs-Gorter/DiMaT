@@ -142,10 +142,13 @@ async function tradeablePair(host:Page,guest:Page){
 async function makeHumanTradeOffer(host:Page,guest:Page){
   await host.getByRole('button',{name:'Ruilen'}).click();
   const pair=await tradeablePair(host,guest);
-  const resourceName=(resource:string)=>({brick:'brick',lumber:'hout',wool:'wol',grain:'graan',ore:'erts'} as Record<string,string>)[resource]!;
+  const resourceName=(resource:string)=>({brick:'baksteen',lumber:'hout',wool:'wol',grain:'graan',ore:'erts'} as Record<string,string>)[resource]!;
   await host.getByRole('button',{name:`Meer ${resourceName(pair.give)} geven`}).click();
   await host.getByRole('button',{name:`Meer ${resourceName(pair.want)} vragen`}).click();
-  await host.getByLabel('Aanbieden aan Guest').check();
+  // Every other player is selected by default; the host deselects the bot.
+  await expect(host.getByLabel('Aanbieden aan Guest')).toBeChecked();
+  await expect(host.getByLabel('Aanbieden aan Bot 1')).toBeChecked();
+  await host.getByLabel('Aanbieden aan Bot 1').uncheck();
   await host.getByRole('button',{name:'Bied ruil aan'}).click();
   return pair;
 }
@@ -258,7 +261,7 @@ test('both humans complete the full setup on the board and roll to begin play',a
   await host.setViewportSize({width:1024,height:768});
   const bankTotal=await host.locator('.gx-bank .gx-slot-count').evaluateAll(nodes=>nodes.reduce((sum,node)=>sum+Number(node.textContent),0));expect(bankTotal).toBeLessThan(95);
   await host.getByRole('button',{name:'Gooi de dobbelstenen'}).click();await expect.poll(async()=>await host.locator('.gx-main').getAttribute('data-game-phase')).toMatch(/^(robber|build)$/);if((await host.locator('.gx-main').getAttribute('data-game-phase'))==='robber'){await clickBoardTarget(host,'.legal-tile');if(await host.locator('.victim-picker').count())await host.locator('.victim-picker button').first().click();}await expect(host.locator('.gx-main')).toHaveAttribute('data-game-phase','build');
-  await host.getByRole('button',{name:'Weg',exact:true}).click();await expect(host.locator('.road-edge.legal').first()).toBeVisible();await clickBoardTarget(host,'.road-edge.legal');await expect(host.locator('.road-piece')).toHaveCount(7);
+  await host.locator('.gx-build-toggle').click();await expect(host.locator('.road-edge.legal').first()).toBeVisible();await clickBoardTarget(host,'.road-edge.legal');await expect(host.locator('.road-piece')).toHaveCount(7);
   await guestContext.close();await hostContext.close();
 });
 
@@ -309,12 +312,66 @@ test('both browser contexts receive their own named seat and server-started game
   await expect(host.getByText('25 ontwikkelingskaarten over')).toBeVisible();
   await expect(host.locator('.gx-bank .gx-slot')).toHaveCount(5);
   await expect(host.locator('.gx-hud .gx-slot-name').nth(0)).toHaveText('hout');
-  await expect(host.locator('.gx-hud .gx-slot-name').nth(1)).toHaveText('brick');
+  await expect(host.locator('.gx-hud .gx-slot-name').nth(1)).toHaveText('baksteen');
   await expect(host.locator('.gx-hud .gx-slot-name').nth(2)).toHaveText('wol');
   await expect(host.locator('.gx-hud .gx-slot-name').nth(3)).toHaveText('graan');
   await expect(host.locator('.gx-hud .gx-slot-name').nth(4)).toHaveText('erts');
   await guest.reload();await expect(guest.locator('[data-game-lifecycle="started"]')).toBeVisible();
   await guest.locator('.chat-form input').fill('Hoi!');await guest.locator('.chat-form button').click();await expect(host.getByText('Guest: Hoi!')).toBeVisible();
   await host.getByRole('button',{name:'Debug',exact:true}).click();await host.locator('.debug-actions>summary').click();await expect(host.getByRole('button',{name:'Kopieer debugbundel'})).toBeVisible();await expect(host.getByRole('button',{name:'Download replay'})).toBeVisible();await expect(host.locator('.debug-json').first()).toContainText('"viewHashMatches": true');
+  await guestContext.close();await hostContext.close();
+});
+
+test('the client reconnects by itself after the connection drops and keeps receiving updates',async({browser})=>{
+  const {host,guest,hostContext,guestContext}=await createTwoHumansAndBot(browser);
+  await host.getByRole('button',{name:'Start spel'}).click();
+  await expect(guest.locator('[data-game-lifecycle="started"]')).toBeVisible();
+  await guest.evaluate(()=>(window as unknown as {dimatSend:WebSocket}).dimatSend.close());
+  await expect(guest.locator('.gx-notice')).toContainText('Weer verbonden',{timeout:10000});
+  await expect(guest.locator('.gx-header .connection-indicator')).toHaveText('Verbonden');
+  await clickBoardTarget(host,'.spot.legal');
+  await expect(guest.locator('.building-piece')).toHaveCount(1);
+  await guestContext.close();await hostContext.close();
+});
+
+test('a half-typed chat message survives incoming game updates',async({browser})=>{
+  const {host,guest,hostContext,guestContext}=await createTwoHumansAndBot(browser);
+  await host.getByRole('button',{name:'Start spel'}).click();
+  await expect(guest.locator('[data-game-lifecycle="started"]')).toBeVisible();
+  const input=guest.getByLabel('Chatbericht');
+  await input.click();await input.pressSequentially('Halve zin');
+  await clickBoardTarget(host,'.spot.legal');
+  await expect(guest.locator('.building-piece')).toHaveCount(1);
+  await expect(input).toHaveValue('Halve zin');
+  await expect(input).toBeFocused();
+  await guestContext.close();await hostContext.close();
+});
+
+test('opening the same seat in a second tab disconnects the first tab without a reconnect loop',async({browser})=>{
+  const {host,guest,hostContext,guestContext}=await createTwoHumansAndBot(browser);
+  const second=await guestContext.newPage();await second.goto(guest.url());
+  await expect(second.locator('.gx-main')).toBeVisible();
+  await expect(guest.locator('.room-error')).toContainText('ander venster');
+  await guest.waitForTimeout(1500);
+  await expect(second.locator('.gx-header .connection-indicator')).toHaveText('Verbonden');
+  await expect(host.locator('.roster')).toContainText('Guest');
+  await guestContext.close();await hostContext.close();
+});
+
+test('pieces animate once when placed and stay still on later updates and after a reload',async({browser})=>{
+  const {host,guest,hostContext,guestContext}=await createTwoHumansAndBot(browser);
+  await host.getByRole('button',{name:'Start spel'}).click();
+  await expect(guest.locator('[data-game-lifecycle="started"]')).toBeVisible();
+  await clickBoardTarget(host,'.spot.legal');
+  await expect(guest.locator('.building-piece')).toHaveCount(1);
+  await guest.waitForTimeout(400);
+  await clickBoardTarget(host,'.road-edge.legal');
+  await expect(guest.locator('.road-piece')).toHaveCount(1);
+  await expect(guest.locator('.building-piece')).toHaveCount(1);
+  const runningAnimations=(page:Page,selector:string)=>page.locator(selector).evaluateAll(nodes=>nodes.map(node=>getComputedStyle(node).animationName).filter(name=>name!=='none'));
+  expect(await runningAnimations(guest,'.building-piece')).toEqual([]);
+  await guest.reload();
+  await expect(guest.locator('.road-piece')).toHaveCount(1);
+  expect(await runningAnimations(guest,'.building-piece, .road-piece')).toEqual([]);
   await guestContext.close();await hostContext.close();
 });

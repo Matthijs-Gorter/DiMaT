@@ -390,8 +390,10 @@ html[data-theme=light] .gx-hud{background:var(--gx-surface)}
 @keyframes trade-rise{from{opacity:0;transform:translateY(1.2rem) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
 @keyframes trade-tab-in{from{opacity:.65;transform:translateY(.25rem)}to{opacity:1;transform:translateY(0)}}
 .trade-overlay{align-items:end;padding-bottom:clamp(1rem,5vh,3.5rem)}
-.trade-modal{width:min(37.5rem,calc(100vw - 2rem));aspect-ratio:1/1;max-height:min(86dvh,37.5rem);animation:trade-rise .22s ease-out both}
-.trade-modal-content{flex:1 1 auto;min-height:0;animation:trade-tab-in .16s ease-out both}
+.trade-modal{width:min(37.5rem,calc(100vw - 2rem));aspect-ratio:1/1;max-height:min(86dvh,37.5rem)}
+.trade-modal.is-animating{animation:trade-rise .22s ease-out both}
+.trade-modal-content{flex:1 1 auto;min-height:0}
+.trade-modal-content.is-animating{animation:trade-tab-in .16s ease-out both}
 .trade-target:has(input:checked){border-color:var(--trade-player-color,var(--gx-gold));box-shadow:inset 0 0 0 1px var(--trade-player-color,var(--gx-gold));background:var(--gx-gold-soft)}
 .trade-target-kind{color:var(--trade-player-color,var(--gx-dim))}
 .trade-summary{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:.6rem;padding:.6rem;border:1px solid var(--gx-gold-soft);border-radius:.7rem;background:var(--gx-surface)}
@@ -717,3 +719,96 @@ html[data-theme="light"] .trade-modal {
   .gx-build-hint { white-space: normal; }
   .gx-main .gx-dev .development-hand { grid-template-columns: repeat(2, minmax(0, 1fr)); max-height: 12rem; }
 }
+
+/* Seats 4–7: rooms allow up to eight participants, the palette above only styled four. */
+.road-piece.player-4 { stroke: var(--dimat-player-4); }
+.road-piece.player-5 { stroke: var(--dimat-player-5); }
+.road-piece.player-6 { stroke: var(--dimat-player-6); }
+.road-piece.player-7 { stroke: var(--dimat-player-7); }
+.building-piece.player-4 { fill: var(--dimat-player-4); }
+.building-piece.player-5 { fill: var(--dimat-player-5); }
+.building-piece.player-6 { fill: var(--dimat-player-6); }
+.building-piece.player-7 { fill: var(--dimat-player-7); }
+.chat-line.player-4 strong { color: var(--dimat-player-4); }
+.chat-line.player-5 strong { color: var(--dimat-player-5); }
+.chat-line.player-6 strong { color: var(--dimat-player-6); }
+.chat-line.player-7 strong { color: var(--dimat-player-7); }
+
+/* Connection states beyond connected/disconnected. */
+.connection-indicator.state-reconnecting::before,
+.connection-indicator.state-connecting::before { background: var(--dimat-warning); animation: gx-pulse 1.2s ease-in-out infinite; }
+@keyframes gx-pulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) {
+  .connection-indicator.state-reconnecting::before,
+  .connection-indicator.state-connecting::before { animation: none; }
+}
+
+/* Inline failure of a single panel; the rest of the game stays usable. */
+.gx-panel-error {
+  padding: .6rem .7rem;
+  border: 1px solid var(--dimat-danger);
+  border-radius: .6rem;
+  background: color-mix(in srgb, var(--dimat-danger) 12%, transparent);
+}
+.gx-panel-error p { margin: .25rem 0 0; }
+.fatal-error .row, .room-error { display: flex; flex-wrap: wrap; gap: .5rem; }
+.room-error { flex-direction: column; align-items: flex-start; max-width: 32rem; margin: 2rem auto; }
+
+/* Game over. */
+.gx-winner { border-color: var(--gx-gold); background: var(--gx-gold-soft); }
+.gx-winner h2 { margin: 0 0 .35rem; color: var(--gx-gold); }
+
+/* Development-card pickers. */
+.year-of-plenty-picker { display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; }
+.year-of-plenty-picker .trade-select { min-width: 0; flex: 1 1 5.5rem; }
+.road-building-first { stroke-dasharray: none; opacity: .85; pointer-events: none; }
+
+/* Harbor badges (board, lobby preview, map editor): resource pictogram + ratio, coloured per resource. */
+.harbor-badge.harbor-specific .harbor-marker,
+.harbor-badge.harbor-specific .map-harbor-marker { stroke: var(--rc); stroke-width: .07; }
+.harbor-badge.harbor-generic .harbor-marker,
+.harbor-badge.harbor-generic .map-harbor-marker { stroke: var(--dimat-gold, #c9a227); stroke-width: .06; }
+.harbor-icon { overflow: visible; pointer-events: none; }
+.harbor-icon * { fill: var(--rc); stroke: var(--rc); }
+.harbor-badge text { pointer-events: none; font-family: ui-sans-serif, system-ui, sans-serif; font-weight: 800; }
+.harbor-badge .harbor-any { font-weight: 600; opacity: .8; }
+.map-harbor-label { fill: var(--palette-teal-900-01, #12302f); }
+.harbor-active .harbor-badge.harbor-specific .harbor-marker { stroke-width: .1; }
+
+/* Bank trade: choose resources with icon tiles. */
+.bank-choice-title { margin: 0; font-size: .8rem; font-weight: 700; color: var(--gx-dim); text-transform: uppercase; letter-spacing: .04em; }
+.bank-choice-group { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .4rem; }
+.bank-choice {
+  display: grid; justify-items: center; gap: .15rem; min-width: 0; padding: .45rem .25rem;
+  border: 1px solid var(--gx-line); border-radius: .6rem; background: var(--gx-surface-3); color: var(--gx-text);
+  cursor: pointer; font: inherit;
+}
+.bank-choice .gx-ricon { grid-row: auto; width: 1.6rem; height: 1.6rem; opacity: 1; }
+.bank-choice-name { font-size: .8rem; font-weight: 700; }
+.bank-choice-ratio { font-size: .72rem; font-weight: 800; color: var(--gx-gold); }
+.bank-choice-detail { font-size: .68rem; color: var(--gx-dim); }
+.bank-choice:hover:not(:disabled) { border-color: var(--rc); }
+.bank-choice.selected { border-color: var(--rc); box-shadow: inset 0 0 0 1px var(--rc); background: color-mix(in srgb, var(--rc) 16%, var(--gx-surface-3)); }
+.bank-choice:disabled { cursor: not-allowed; opacity: .4; }
+.bank-choice:focus-visible { outline: 2px solid var(--gx-gold); outline-offset: 2px; }
+.bank-trade-summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; }
+.bank-trade-equation { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.bank-trade-side { display: inline-flex; align-items: center; gap: .3rem; padding: .3rem .55rem; border: 1px solid var(--rc); border-radius: 999px; }
+.bank-trade-side .gx-ricon { grid-row: auto; width: 1.25rem; height: 1.25rem; opacity: 1; }
+.bank-trade-side b { color: var(--gx-gold); font-variant-numeric: tabular-nums; }
+.bank-trade-arrow { font-size: 1.2rem; color: var(--gx-gold); }
+.bank-trade-quantity { display: inline-flex; align-items: center; gap: .4rem; }
+@media (max-width: 520px) {
+  .bank-choice-group { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* Resource icons inside +/- counters (trade offers, discarding). */
+.resource-counter-label { grid-template-columns: auto 1fr; align-items: center; column-gap: .4rem; }
+.resource-counter-label .gx-ricon { grid-row: 1 / span 2; width: 1.35rem; height: 1.35rem; opacity: 1; }
+.resource-counter-label .resource-counter-name, .resource-counter-label .resource-counter-subtitle { grid-column: 2; }
+
+/* SVG icons in buttons and award badges (text glyphs such as ⚒ are missing from the UI font). */
+.gx-btn-icon, .gx-badge-icon { display: inline-grid; place-items: center; flex: none; }
+.gx-btn-icon { width: 1.05rem; height: 1.05rem; margin-right: .35rem; vertical-align: -.15em; }
+.gx-badge-icon { width: .8rem; height: .8rem; }
+.gx-btn-icon svg, .gx-badge-icon svg { width: 100%; height: 100%; fill: currentColor; }
