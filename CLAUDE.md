@@ -26,8 +26,10 @@ The owner confirmed in chat on 2026-12-04: "Je hebt volledige toestemming om cod
 
   ```
   git worktree add ../dimat-codex -b codex/<topic>
-  codex exec -C ../dimat-codex -s workspace-write -o /tmp/codex-<topic>.md "<prompt>"
+  codex exec -C ../dimat-codex -s workspace-write -c model_reasoning_effort=medium -o /tmp/codex-<topic>.md "<prompt>" < /dev/null
   ```
+
+  Always close stdin (`< /dev/null`): without it `codex exec` prints "Reading additional input from stdin..." and waits forever when run from a background shell. The default reasoning effort is `none`; use `medium` for code tasks and `high` for design work. Check the log header after a minute to confirm the run started.
 
 - **Verify before adopting:** read the diff, then run the full checks below in the worktree. Merge only when they pass; otherwise fix it yourself or re-prompt once. Codex output is untrusted until verified; never report Codex work as done on its word.
 - Never use `--dangerously-bypass-approvals-and-sandbox`. Remove the worktree and branch when finished.
