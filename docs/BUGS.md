@@ -8,12 +8,11 @@ Severity: **high** = breaks play or loses state; **medium** = wrong or confusing
 
 | # | Sev | Area | Defect | Notes |
 |---|---|---|---|---|
-| O1 | high | server `driveBots` | The bot loop stops after 256 bot actions in one run and marks the bot `stalled`. Nothing restarts it until a human sends an action, but in a room with many bots the human may be waiting on the bots, so the room deadlocks. | Needs a yielding continuation (for example re-queue with `setImmediate`) plus a separate infinite-loop detector. Not reproduced in a test yet. |
 | O2 | medium | engine Road Building | `playRoadBuilding` with a single edge is legal even when two connected roads can be placed. The official card places two roads; only one if no second legal spot exists. | Rule change; needs a `DECISIONS.md` entry, a test and a sim run. The web UI offers "Alleen deze weg plaatsen" only because the engine lists it. |
 | O3 | low | engine `createBoard` | On the legacy default board every edge has kind `land`, including coastline edges. Map-built boards do set `coast`. AGENTS.md engine rule 4 expects edge types. | Changing it alters golden-hash data; do it with a board version bump. |
 | O4 | low | engine `generateLegalActions` | Road Building pairs `structuredClone` the full state for every candidate first edge, and discard enumerates every combination. `viewFor` runs these for every human seat on every action. Large maps make each action slow and each update payload large. | Performance only; no incorrect results observed. |
 | O5 | low | server `persist` | Every action rewrites the complete action log JSON in SQLite (quadratic write volume over a game). | Use an append-only actions table. |
-| O6 | medium | server bot workers | Each bot decision starts a new worker that loads `packages/bots/src/worker.ts` through `tsx`, inside a 500 ms budget. On slow machines this may push bots into the random fallback (`Bot · herstelt`). | Risk, not measured. A long-lived worker pool would avoid start-up cost. |
+| O6 | medium | server bot workers | Each bot decision starts a new worker that loads `packages/bots/src/worker.ts` through `tsx`, inside a 500 ms budget. Measured 2026-12-04: about 90 ms per decision is start-up alone on this machine (with a simulation running alongside); slower machines may push bots into the random fallback (`Bot · herstelt`). | A long-lived worker pool would avoid start-up cost. |
 | O7 | medium | `scripts/sim.ts` | `simulateGame` only accepts 3 or 4 players, while rooms and `createGame` accept 2–8. The 5–8 player paths have no full-game simulation. | Extend the sim and the README matrix options. |
 | O8 | medium | server seats | A human whose browser lost its stored seat token cannot reclaim the seat (`ROOM_FULL`). There is no host-side seat reset. | Feature gap with player-visible impact. |
 | O9 | low | web trade panel | The bank-trade ratio shown in the UI (`ratioFor`) re-implements the engine's harbor rule on the client. It shows the right value today but can drift from the engine. | Add the ratio to the `maritimeTrade` legal action or the view. |
@@ -70,6 +69,7 @@ Severity: **high** = breaks play or loses state; **medium** = wrong or confusing
 | F29 | medium | Opening the same seat in a second tab silently stole the seat; the first tab looked connected but was dead. | The old socket gets `SESSION_REPLACED` and is closed; the client shows why and does not reconnect. |
 | F30 | high | One unreadable or non-replayable saved game made `restoreSavedGames` throw and the server failed to start. | Per-row restore with an error log. |
 | F31 | low | WebSocket frames used the `ws` default 100 MiB limit. | `maxPayload` 64 KiB. |
+| F38 | high | (was O1) The bot loop stopped after 256 bot actions per run and marked the bot `stalled`; nothing restarted it until a human acted, so a room could deadlock. | `BotRunBudget`: the loop yields to the event loop every 32 actions and only stops when a single turn exceeds 1,000 bot actions. Unit tests in `bot-turn.test.ts`; E2E `full-game.spec.ts` plays a complete 2-human + 1-bot game to a winner over WebSocket. |
 
 ### Bots
 

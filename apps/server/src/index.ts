@@ -7,7 +7,7 @@ import { apply, createGame, legalActions, replayGame, validateTradeAction, viewF
 import { chooseRandomAction } from '@dimat/bots';
 import { mapDefinitionSchema, mapCodeSchema, clientMessageSchema, createRoomSchema, type BotStatus, type MapDefinitionInput, type RoomLifecycle, type ServerMessage } from '@dimat/protocol';
 import { BEGINNER_MAP_CODE, getBeginnerMap, validateMap } from '@dimat/maps';
-import { decisionActorIndex } from './bot-turn.js';
+import { BotRunBudget, decisionActorIndex } from './bot-turn.js';
 
 type Seat={playerId:string;displayName:string;token:string;bot:boolean;level:0|1|2;lastSequence:number;lastChatAt?:number;botStatus?:BotStatus['status'];botReason?:string;decisionMs?:number;socket?:WebSocket};
 type Room={id:string;state:GameState;settings:GameSettings;actions:GameAction[];recentEvents:GameEvent[];seats:Seat[];lifecycle:RoomLifecycle;seed:number;startImmediately:boolean};
@@ -169,8 +169,8 @@ function botAction(view:PlayerView,level:1|2,seed:number):Promise<GameAction>{
 async function driveBots(room:Room){
   if(activeBotRooms.has(room.id))return;activeBotRooms.add(room.id);
   try{
-    let guard=0;
-    while(room.lifecycle==='started'&&room.state.phase!=='finished'&&guard++<256){
+    const budget=new BotRunBudget();
+    while(room.lifecycle==='started'&&room.state.phase!=='finished'){
       const offer=room.state.phase==='build'?room.state.tradeOffer:null;
       const responder=offer?.targets.find(id=>!offer.declinedBy.includes(id)&&room.seats.find(candidate=>candidate.playerId===id)?.bot);
       const actorIndex=decisionActorIndex(room.state);
@@ -182,9 +182,12 @@ async function driveBots(room:Room){
         if(!view.legalActions.length){seat.botStatus='stalled';seat.botReason='No legal actions were available.';app.log.error({roomId:room.id,seatId:seat.playerId,phase:view.phase},'bot stalled: no legal actions');broadcastRoom(room);break;}
         try{action=chooseRandomAction(view,seed);}catch(fallbackError){seat.botStatus='stalled';seat.botReason=fallbackError instanceof Error?fallbackError.message:String(fallbackError);app.log.error({roomId:room.id,seatId:seat.playerId,reason:seat.botReason},'random bot fallback failed');broadcastRoom(room);break;}
       }
+      const turnBefore=room.state.turnNumber;
       transition(room,action,'bot');seat.decisionMs=Math.round(performance.now()-startedAt);seat.botStatus='idle';seat.botReason=undefined;broadcastRoom(room);
+      if(!budget.record(turnBefore)){seat.botStatus='stalled';seat.botReason=`Bots took more than ${budget.perTurnLimit} actions in one turn.`;broadcastRoom(room);app.log.error({roomId:room.id,actionCount:room.actions.length,turn:turnBefore},'bot runner per-turn limit reached');break;}
+      // Long bot-only stretches are normal; yield so sockets and other rooms are served meanwhile.
+      if(budget.shouldYield())await new Promise<void>(resolve=>setImmediate(resolve));
     }
-    if(guard>=256){const seat=room.seats[room.state.activePlayer];if(seat?.bot){seat.botStatus='stalled';seat.botReason='Bot scheduler exceeded the action guard.';}broadcastRoom(room);app.log.error({roomId:room.id,actionCount:room.actions.length},'bot runner action guard reached');}
   }catch(error){const seat=room.seats[room.state.activePlayer];if(seat?.bot){seat.botStatus='stalled';seat.botReason=error instanceof Error?error.message:String(error);}broadcastRoom(room);app.log.error({roomId:room.id,seatId:seat?.playerId,error:error instanceof Error?error.message:String(error)},'bot runner stopped');
   }finally{activeBotRooms.delete(room.id);}
 }
