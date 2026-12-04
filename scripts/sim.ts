@@ -21,8 +21,12 @@ export function assertInvariant(state:GameState):void {
   }
 }
 
-export function simulateGame(seed:number,playerCount:3|4=4,maxActions=20000,settings:Partial<GameSettings>={}):{state:GameState;actions:GameAction[]} {
-  let state=createGame(seed,{...settings,playerCount});const actions:GameAction[]=[];let decisionSeed=(seed^0xa5a5a5a5)>>>0;
+export type SimulationPlayerCount=2|3|4|5|6|7|8;
+
+export function simulateGame(seed:number,playerCount:SimulationPlayerCount=4,maxActions=20000,settings:Partial<GameSettings>={}):{state:GameState;actions:GameAction[]} {
+  if(!Number.isInteger(playerCount)||playerCount<2||playerCount>8)throw new Error('Expected playerCount between 2 and 8');
+  const map=settings.map??(playerCount>4?generateMap({style:'standard',seed,players:playerCount,balance:'random'}):undefined);
+  let state=createGame(seed,{...settings,playerCount,...(map?{map}:{})});const actions:GameAction[]=[];let decisionSeed=(seed^0xa5a5a5a5)>>>0;
   for(let i=0;i<maxActions&&state.phase!=='finished';i++){
     const playerIndex=state.phase==='discard'?state.pendingDiscards[0]!:state.activePlayer;
     const choices=legalActionsForRandomBot(state,state.players[playerIndex]!.id);
@@ -37,9 +41,9 @@ export function simulateGame(seed:number,playerCount:3|4=4,maxActions=20000,sett
   return {state,actions};
 }
 
-function parseArgs(args:string[]):{games:number;seed:number;mapMatrix:boolean}{let games=1000,seed=1,mapMatrix=false;for(let i=0;i<args.length;i++){if(args[i]==='--games')games=Number(args[++i]);else if(args[i]==='--seed')seed=Number(args[++i]);else if(args[i]==='--map-matrix')mapMatrix=true;else throw new Error(`Unknown argument: ${args[i]}`);}if(!Number.isInteger(games)||games<1||!Number.isInteger(seed))throw new Error('Expected positive integer --games and integer --seed');return{games,seed,mapMatrix};}
+function parseArgs(args:string[]):{games:number;seed:number;players:SimulationPlayerCount;mapMatrix:boolean;playerMatrix:boolean}{let games=1000,seed=1,players:SimulationPlayerCount=4,mapMatrix=false,playerMatrix=false;for(let i=0;i<args.length;i++){if(args[i]==='--games')games=Number(args[++i]);else if(args[i]==='--seed')seed=Number(args[++i]);else if(args[i]==='--players')players=Number(args[++i]) as SimulationPlayerCount;else if(args[i]==='--map-matrix')mapMatrix=true;else if(args[i]==='--player-matrix')playerMatrix=true;else throw new Error(`Unknown argument: ${args[i]}`);}if(!Number.isInteger(games)||games<1||!Number.isInteger(seed))throw new Error('Expected positive integer --games and integer --seed');if(!Number.isInteger(players)||players<2||players>8)throw new Error('Expected --players to be an integer from 2 to 8');if(mapMatrix&&playerMatrix)throw new Error('Choose either --map-matrix or --player-matrix');return{games,seed,players,mapMatrix,playerMatrix};}
 if(process.argv[1]?.endsWith('/sim.ts')){
-  const {games,seed,mapMatrix}=parseArgs(process.argv.slice(2));let actions=0,completed=0;const started=Date.now();
+  const {games,seed,players,mapMatrix,playerMatrix}=parseArgs(process.argv.slice(2));let actions=0,completed=0;const started=Date.now();
   if(mapMatrix){
     const styles:TerrainStyle[]=['standard','continent','archipelago','river','lakes','atoll','irregular','random'];
     for(const style of styles)for(let game=0;game<games;game++){
@@ -47,8 +51,14 @@ if(process.argv[1]?.endsWith('/sim.ts')){
       const result=simulateGame(gameSeed,4,20000,{map});actions+=result.actions.length;completed++;
       if(completed%games===0)console.log(`Completed ${style}: ${games} game(s)`);
     }
+  }else if(playerMatrix){
+    for(let playerCount=2;playerCount<=8;playerCount++){
+      let playerActions=0;
+      for(let i=0;i<games;i++){const result=simulateGame(seed+i,playerCount as SimulationPlayerCount);playerActions+=result.actions.length;actions+=result.actions.length;completed++;}
+      console.log(`Players ${playerCount}: ${games} games, ${playerActions} actions, seed ${seed}`);
+    }
   }else{
-    for(let i=0;i<games;i++){const result=simulateGame(seed+i);actions+=result.actions.length;completed++;if((i+1)%1000===0)console.log(`Completed ${i+1}/${games} games`);}
+    for(let i=0;i<games;i++){const result=simulateGame(seed+i,players);actions+=result.actions.length;completed++;if((i+1)%1000===0)console.log(`Completed ${i+1}/${games} games`);}
   }
-  console.log(`OK: ${completed} games, ${actions} actions, seed ${seed}${mapMatrix?' (map matrix)':''}, ${Date.now()-started} ms`);
+  console.log(`OK: ${completed} games, ${actions} actions, seed ${seed}${mapMatrix?' (map matrix)':playerMatrix?' (player matrix)':''}, ${Date.now()-started} ms`);
 }

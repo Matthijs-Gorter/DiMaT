@@ -18,3 +18,4 @@ Items marked VERIFY in RULES.md require confirmation against the corresponding o
 - [ ] Touch usability: verify the implemented pinch gesture on a physical phone/tablet; desktop coverage uses wheel/buttons and recenter.
 - [ ] Add a sound toggle and persistent reduced-motion preference; current motion respects the operating-system preference, and theme preference persists.
 - [ ] Confirm the canonical fixed beginner board and the exact scope of balanced generation when Phase 3 maps begin.
+- [ ] **2026-12-04 — Default board for 5–8 players (BUGS O15).** Rooms without a chosen map use the 19-tile default board for every player count. With random bots, 20–25% of 7- and 8-player games on that board never finish. Should rooms with more than 4 players default to a generated map of matching size (as `pnpm sim` does), or keep the default board? Current behaviour unchanged until decided.

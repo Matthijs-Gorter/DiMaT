@@ -17,7 +17,7 @@ Then from the repository root:
 
 Browser tests (`pnpm e2e`) use Playwright with the installed Google Chrome (`google-chrome-stable` from Google's Fedora repository) and start their own server on ports 3010/5174.
 
-Phase 1 provides the random-bot simulator: `pnpm sim --games 10000 --seed 1`. The map matrix runs one random-bot game for each map style: `pnpm sim --map-matrix --games 1 --seed 1`.
+Phase 1 provides the random-bot simulator: `pnpm sim --games 10000 --seed 1`. Choose a player count from 2 to 8 with `--players <n>` (default 4), or run the requested number of games for every count from 2 to 8 with `--player-matrix`: `pnpm sim --player-matrix --games 20 --seed 1`. Counts five through eight use a deterministic, size-appropriate generated standard map; two to four players use the default board. The map matrix runs the requested number of random-bot games for each map style: `pnpm sim --map-matrix --games 20 --seed 1`.
 
 ## Online play (Phase 2)
 

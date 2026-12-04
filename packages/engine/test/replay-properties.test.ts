@@ -20,4 +20,9 @@ describe('determinism and hidden information',()=>{
   it('preserves invariants through full random-bot games for arbitrary seeds',()=>{
     fc.assert(fc.property(fc.integer(),seed=>{const result=simulateGame(seed,3);assertInvariant(result.state);expect(result.state.phase).toBe('finished');}),{numRuns:5});
   },30000);
+  it('simulates every supported player count and rejects out-of-range counts',()=>{
+    for(let playerCount=2;playerCount<=8;playerCount++)expect(simulateGame(playerCount,playerCount as 2|3|4|5|6|7|8).state.players).toHaveLength(playerCount);
+    expect(()=>simulateGame(1,1 as 2)).toThrow('playerCount between 2 and 8');
+    expect(()=>simulateGame(9,9 as 2)).toThrow('playerCount between 2 and 8');
+  },60000);
 });
