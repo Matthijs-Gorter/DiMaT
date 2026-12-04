@@ -9,6 +9,8 @@ import { mapDefinitionSchema, mapCodeSchema, clientMessageSchema, createRoomSche
 import { BEGINNER_MAP_CODE, getBeginnerMap, validateMap } from '@dimat/maps';
 import { BotRunBudget, decisionActorIndex } from './bot-turn.js';
 import { GameStore, type StoredGame, type StoredGameMeta } from './game-store.js';
+import { BotWorkerPool } from './bot-pool.js';
+import { availableParallelism } from 'node:os';
 
 type Seat={playerId:string;displayName:string;token:string;bot:boolean;level:0|1|2;lastSequence:number;lastChatAt?:number;botStatus?:BotStatus['status'];botReason?:string;decisionMs?:number;socket?:WebSocket};
 type Room={id:string;state:GameState;settings:GameSettings;actions:GameAction[];recentEvents:GameEvent[];seats:Seat[];lifecycle:RoomLifecycle;seed:number;startImmediately:boolean};
@@ -159,14 +161,8 @@ function transition(room:Room,action:GameAction,outcome:'human'|'bot'='human',cl
   if(room.lifecycle==='finished'){broadcastRoom(room);for(const seat of room.seats)sendPrivateView(room,seat);}
   app.log.info({roomId:room.id,seatId:action.playerId,actionType:action.type,outcome:'accepted',actor:outcome,actionIndex:room.actions.length-1},'game action accepted');
 }
-function botAction(view:PlayerView,level:1|2,seed:number):Promise<GameAction>{
-  return new Promise((resolve,reject)=>{
-    const worker=new Worker(new URL('../../../packages/bots/src/worker.ts',import.meta.url),{execArgv:['--import','tsx'],workerData:{view,level,seed}});
-    const timer=setTimeout(()=>{void worker.terminate();reject(new Error('Bot exceeded its 500 ms decision budget'));},500);
-    worker.once('message',(result:{action?:GameAction;error?:string})=>{clearTimeout(timer);void worker.terminate();if(result.error)reject(new Error(result.error));else if(result.action)resolve(result.action);else reject(new Error('Bot returned no action'));});
-    worker.once('error',error=>{clearTimeout(timer);void worker.terminate();reject(error);});
-  });
-}
+const botPool=new BotWorkerPool<GameAction>(()=>new Worker(new URL('../../../packages/bots/src/worker.ts',import.meta.url),{execArgv:['--import','tsx']}),Math.max(1,Math.min(4,availableParallelism()-1)));
+function botAction(view:PlayerView,level:1|2,seed:number):Promise<GameAction>{return botPool.decide({view,level,seed});}
 async function driveBots(room:Room){
   if(activeBotRooms.has(room.id))return;activeBotRooms.add(room.id);
   try{
