@@ -217,12 +217,17 @@ async function handleMessage(ws:WebSocket,raw:string,connection:{room?:Room;seat
       const candidate=rooms.get(message.roomId);if(!candidate)throw new RoomError('ROOM_NOT_FOUND','Room not found.',{roomId:message.roomId});
       const seat=message.seatToken?candidate.seats.find(s=>s.token===message.seatToken):candidate.seats.find(s=>!s.bot&&!s.socket&&!s.displayName);
       if(!seat)throw new RoomError(message.seatToken?'INVALID_SEAT_TOKEN':'ROOM_FULL',message.seatToken?'Seat token is invalid.':'No open human seat is available.');
+      // One live socket per seat: a newer tab or reconnect takes over and the older socket is told why it closes.
+      const previousSocket=seat.socket;
+      if(previousSocket&&previousSocket!==ws){send(previousSocket,{type:'error',code:'SESSION_REPLACED',message:'This seat was opened in another window.'});previousSocket.close(4000,'session replaced');}
+      if(connection.seat&&connection.seat!==seat&&connection.seat.socket===ws)connection.seat.socket=undefined;
       seat.displayName=message.displayName;seat.socket=ws;connection.room=candidate;connection.seat=seat;persist(candidate);
       send(ws,{type:'joined',roomId:candidate.id,seatToken:seat.token,playerId:seat.playerId,lifecycle:candidate.lifecycle});broadcastRoom(candidate);
       if(candidate.lifecycle!=='lobby')sendPrivateView(candidate,seat);
       else if(candidate.startImmediately&&candidate.seats.filter(s=>!s.bot).every(s=>s.displayName))startRoom(candidate);
       return;
     }
+    if(connection.seat&&connection.seat.socket!==ws)throw new RoomError('SESSION_REPLACED','This seat was opened in another window.');
     const parsed=clientMessageSchema.safeParse(input);if(!parsed.success)throw new RoomError('INVALID_MESSAGE','The message does not match the protocol.');
     if(parsed.data.type==='start'){
       if(!connection.room||!connection.seat)throw new RoomError('NOT_IN_ROOM','Join a room before starting.');
@@ -250,11 +255,12 @@ async function handleMessage(ws:WebSocket,raw:string,connection:{room?:Room;seat
 
 async function main(){
   restoreSavedGames();
-  const wss=new WebSocketServer({server:app.server,path:'/ws'});
+  const wss=new WebSocketServer({server:app.server,path:'/ws',maxPayload:64*1024});
   wss.on('connection',ws=>{
     const connection:{room?:Room;seat?:Seat}={};
     ws.on('message',raw=>{void handleMessage(ws,raw.toString(),connection);});
-    ws.on('close',()=>{if(connection.seat){connection.seat.socket=undefined;if(connection.room)persist(connection.room);}});
+    // Only detach the seat if this socket still owns it; a reconnect may already have replaced it.
+    ws.on('close',()=>{if(connection.seat?.socket===ws){connection.seat.socket=undefined;if(connection.room)persist(connection.room);}});
   });
   const debug=process.env.DEBUG==='1',host=process.env.HOST??(debug?'127.0.0.1':'0.0.0.0');
   const tailnet=/^100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(host)||/^fd7a:/i.test(host);if(debug&&!['127.0.0.1','::1','localhost'].includes(host)&&!tailnet)throw new Error('DEBUG=1 requires HOST to be localhost or a Tailscale address.');
@@ -266,11 +272,15 @@ void main();
 export function restoreSavedGames(){
   const rows=db.prepare('SELECT id,seed,settings,actions,seats,lifecycle FROM games').all() as Array<{id:string;seed:number;settings:string;actions:string;seats:string;lifecycle:RoomLifecycle}>;
   for(const row of rows){
-    const settings=JSON.parse(row.settings) as GameSettings,actions=JSON.parse(row.actions) as GameAction[];
-    const state=replayGame({seed:row.seed,settings,actions});
-    const saved=JSON.parse(row.seats) as Array<Omit<Seat,'socket'>>;
-    const seats=saved.map(s=>({...s,lastSequence:s.lastSequence??-1,...(s.bot?{botStatus:'idle' as const}:{})}));
-    const lifecycle:RoomLifecycle=state.phase==='finished'?'finished':row.lifecycle==='lobby'&&actions.length>0?'started':row.lifecycle;
-    rooms.set(row.id,{id:row.id,state,settings,actions,recentEvents:[],seats,lifecycle,seed:row.seed,startImmediately:false});
+    try{restoreRow(row);}
+    catch(error){app.log.error({roomId:row.id,error:error instanceof Error?error.message:String(error)},'skipping saved game that cannot be restored');}
   }
+}
+function restoreRow(row:{id:string;seed:number;settings:string;actions:string;seats:string;lifecycle:RoomLifecycle}){
+  const settings=JSON.parse(row.settings) as GameSettings,actions=JSON.parse(row.actions) as GameAction[];
+  const state=replayGame({seed:row.seed,settings,actions});
+  const saved=JSON.parse(row.seats) as Array<Omit<Seat,'socket'>>;
+  const seats=saved.map(s=>({...s,lastSequence:s.lastSequence??-1,...(s.bot?{botStatus:'idle' as const}:{})}));
+  const lifecycle:RoomLifecycle=state.phase==='finished'?'finished':row.lifecycle==='lobby'&&actions.length>0?'started':row.lifecycle;
+  rooms.set(row.id,{id:row.id,state,settings,actions,recentEvents:[],seats,lifecycle,seed:row.seed,startImmediately:false});
 }
