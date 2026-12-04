@@ -765,6 +765,10 @@ html[data-theme="light"] .trade-modal {
 .road-building-first { stroke-dasharray: none; opacity: .85; pointer-events: none; }
 
 /* Harbor badges (board, lobby preview, map editor): resource pictogram + ratio, coloured per resource. */
+/* Harbor badges sit on a light disc in both themes, so they always use the darker light-theme
+   resource colours (wool and grain one step darker) for contrast (owner feedback 2026-12-04). */
+.harbor-badge.harbor-specific.res-lumber{--rc:var(--palette-green-850-01)}.harbor-badge.harbor-specific.res-brick{--rc:var(--palette-rose-700-01)}.harbor-badge.harbor-specific.res-wool{--rc:var(--palette-blue-800-01)}
+.harbor-badge.harbor-specific.res-grain{--rc:var(--palette-amber-850-01)}.harbor-badge.harbor-specific.res-ore{--rc:var(--palette-cyan-800-01)}
 .harbor-badge.harbor-specific .harbor-marker,
 .harbor-badge.harbor-specific .map-harbor-marker { stroke: var(--rc); stroke-width: .07; }
 .harbor-badge.harbor-generic .harbor-marker,
