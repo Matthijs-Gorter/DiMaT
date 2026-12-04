@@ -59,6 +59,9 @@ export interface ReplayInput { seed: number; settings: GameSettings; actions: Ga
 export interface PlayerView {
   playerId: string; phase: Phase; activePlayerId: string; turnNumber: number; hasPlayedDevCard: boolean; bank: ResourceSet; developmentCardsRemaining: number; seed: number; settings: GameSettings;
   players: Array<{ id: string; resourceCount: number; developmentCardCount: number; visibleVictoryPoints: number; roadsLeft: number; bridgesLeft: number; settlementsLeft: number; citiesLeft: number; knightsPlayed: number; longestRoadLength: number; hasLongestRoad: boolean; hasLargestArmy: boolean }>;
-  ownResources: ResourceSet; ownDevelopmentCards: HeldDevCard[]; buildings: Array<Building | null>; roads: Array<Road | null>;
+  ownResources: ResourceSet;
+  /** Own bank (maritime) trade ratio per resource, from the harbors this player has built on. */
+  ownTradeRatios: Record<Resource, number>;
+  ownDevelopmentCards: HeldDevCard[]; buildings: Array<Building | null>; roads: Array<Road | null>;
   board: Board; robberTile: number; tradeOffer: TradeOffer | null; legalActions: GameAction[]; winnerId: string | null; lastRoll: [number, number] | null;
 }

@@ -831,8 +831,8 @@ function renderTradePanel(viewState:PlayerView){
     if(!offer&&!isActive)content.append(element('p','trade-empty','Spelerstrades zijn beschikbaar tijdens je bouwfase.'));
   }else{
     const bankPanel=element('section','bank-trades');
-    const ownedHarbors=viewState.board.vertices.filter(vertex=>vertex.harbor&&viewState.buildings[vertex.id]?.owner===Number(viewState.playerId.slice(1))).map(vertex=>vertex.harbor!);
-    const ratioFor=(resource:Resource)=>ownedHarbors.some(harbor=>harbor.kind===resource)?2:ownedHarbors.some(harbor=>harbor.kind==='generic')?3:4;
+    // The engine owns the harbor rule; the view carries the resulting ratio per resource.
+    const ratioFor=(resource:Resource)=>viewState.ownTradeRatios?.[resource]??4;
     const giveResources=[...new Set(bankTrades.map(action=>action.give))];
     if(!giveResources.includes(bankGive)&&giveResources[0])bankGive=giveResources[0];
     const receiveResources=[...new Set(bankTrades.filter(action=>action.give===bankGive).map(action=>action.receive))];

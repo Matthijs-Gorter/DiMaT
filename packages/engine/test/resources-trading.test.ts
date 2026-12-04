@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { apply, legalActions, RESOURCES, resourceTotal } from '../src/index.js';
+import { apply, legalActions, maritimeRatios, RESOURCES, resourceTotal, viewFor } from '../src/index.js';
 import { rngStateForRoll, stateAt } from './helpers.js';
 
 describe('production and robber',()=>{
@@ -34,6 +34,14 @@ describe('maritime ratios and domestic bundles',()=>{
   it('uses 4:1 default maritime trade',()=>{const s=stateForRatio(4);expect(legalActions(s,'p0').some(a=>a.type==='maritimeTrade'&&a.give==='brick')).toBe(true);s.players[0]!.resources.brick=3;s.bank.brick=16;expect(legalActions(s,'p0').some(a=>a.type==='maritimeTrade'&&a.give==='brick')).toBe(false);});
   it('uses 3:1 with an accessible generic harbor',()=>{const s=stateForRatio(3);expect(legalActions(s,'p0').some(a=>a.type==='maritimeTrade'&&a.give==='brick')).toBe(true);});
   it('uses 2:1 with the matching specific harbor',()=>{const s=stateForRatio(2);expect(legalActions(s,'p0').some(a=>a.type==='maritimeTrade'&&a.give==='brick')).toBe(true);});
+  it('exposes the own bank trade ratios in the player view and matches the applied ratio',()=>{
+    expect(viewFor(stateForRatio(4),'p0').ownTradeRatios).toEqual({brick:4,lumber:4,wool:4,grain:4,ore:4});
+    expect(viewFor(stateForRatio(3),'p0').ownTradeRatios).toEqual({brick:3,lumber:3,wool:3,grain:3,ore:3});
+    const s=stateForRatio(2);const ratios=viewFor(s,'p0').ownTradeRatios;expect(ratios.brick).toBe(2);expect(maritimeRatios(s,0)).toEqual(ratios);
+    const traded=apply(s,{playerId:'p0',type:'maritimeTrade',give:'brick',receive:'ore'});
+    expect(traded.events.find(e=>e.type==='maritimeTradeCompleted')).toMatchObject({ratio:ratios.brick});
+    expect(viewFor(stateForRatio(2),'p1').ownTradeRatios).toEqual({brick:4,lumber:4,wool:4,grain:4,ore:4});
+  });
   it('does not enumerate the unbounded proposal-term combinations',()=>{const s=stateAt('build');expect(legalActions(s,'p0').some(a=>a.type==='proposeTrade'||a.type==='domesticTrade')).toBe(false);});
 });
 

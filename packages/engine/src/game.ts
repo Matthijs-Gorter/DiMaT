@@ -181,7 +181,7 @@ function generateLegalActions(s:GameState,playerId:string,options:{includeTrades
       if(ownDev(s,p,'yearOfPlenty'))for(const a of RESOURCES)for(const b of RESOURCES)if(s.bank[a]>0&&(a===b?s.bank[a]>1:s.bank[b]>0))out.push({...base,type:'playYearOfPlenty',resources:[a,b]});
       if(ownDev(s,p,'monopoly'))for(const resource of RESOURCES)out.push({...base,type:'playMonopoly',resource});
     }
-    if(includeMaritimeTrade)for(const give of RESOURCES){const ownedHarbors=s.board.vertices.map((v,i)=>s.buildings[i]?.owner===p?v.harbor:null).filter((h):h is NonNullable<typeof h>=>!!h);let ratio=4;for(const h of ownedHarbors)if(h.kind==='generic')ratio=Math.min(ratio,3);else if(h.kind===give)ratio=2;if(card.resources[give]<ratio)continue;for(const receive of RESOURCES)if(receive!==give&&s.bank[receive]>0)out.push({...base,type:'maritimeTrade',give,receive});}
+    if(includeMaritimeTrade){const ratios=maritimeRatios(s,p);for(const give of RESOURCES){const ratio=ratios[give];if(card.resources[give]<ratio)continue;for(const receive of RESOURCES)if(receive!==give&&s.bank[receive]>0)out.push({...base,type:'maritimeTrade',give,receive});}}
     }
   }
   const offer=s.tradeOffer;
@@ -323,7 +323,7 @@ export function apply(state:GameState,action:GameAction):Transition {
       events.push({type:'tradeCountered',playerId:player.id,partnerId:previous.proposerId,offerId:tradeOffer.id,give:tradeOffer.give,want:tradeOffer.want});break;
     }
     case 'maritimeTrade': {
-      const harbor=s.board.vertices.map((v,i)=>s.buildings[i]?.owner===p?v.harbor:null).filter((h):h is NonNullable<typeof h>=>!!h);let ratio=4;for(const h of harbor)if(h.kind==='generic')ratio=Math.min(ratio,3);else if(h.kind===action.give)ratio=2;
+      const ratio=maritimeRatios(s,p)[action.give];
       payResources(s,p,{[action.give]:ratio},events,'maritime-trade');giveResources(s,p,{[action.receive]:1},events,'maritime-trade');events.push({type:'maritimeTradeCompleted',playerId:player.id,give:action.give,receive:action.receive,ratio});break;
     }
     case 'revealVictoryPoint': {
@@ -339,11 +339,17 @@ export function apply(state:GameState,action:GameAction):Transition {
 }
 function removeDev(player:Player,kind:DevCard,turn:number){const i=player.devCards.findIndex(c=>c.kind===kind&&c.boughtTurn<turn);if(i<0)throw new Error(`Missing card ${kind}`);player.devCards.splice(i,1);}
 
+/** Bank trade ratio per resource for player index `p`: 2 with a matching 2:1 harbor, 3 with a generic harbor, otherwise 4. */
+export function maritimeRatios(s:GameState,p:number):Record<Resource,number>{
+  const harbors=s.board.vertices.flatMap((v,i)=>s.buildings[i]?.owner===p&&v.harbor?[v.harbor]:[]);
+  const generic=harbors.some(h=>h.kind==='generic')?3:4;
+  return Object.fromEntries(RESOURCES.map(r=>[r,harbors.some(h=>h.kind===r)?2:generic])) as Record<Resource,number>;
+}
 export function viewFor(s:GameState,playerId:string):PlayerView {
   const p=ownIndex(s,playerId);if(p<0)throw new Error(`Unknown player ${playerId}`);
   return {playerId,phase:s.phase,activePlayerId:s.players[s.activePlayer]!.id,turnNumber:s.turnNumber,hasPlayedDevCard:s.hasPlayedDevCard,bank:{...s.bank},developmentCardsRemaining:s.devDeck.length,seed:s.seed,settings:{...s.settings},
     players:s.players.map((pl,i)=>({id:pl.id,resourceCount:sum(pl.resources),developmentCardCount:pl.devCards.length,visibleVictoryPoints:score(s,i)-pl.devCards.filter(c=>c.kind==='victoryPoint').length,roadsLeft:pl.roadsLeft,bridgesLeft:pl.bridgesLeft,settlementsLeft:pl.settlementsLeft,citiesLeft:pl.citiesLeft,knightsPlayed:pl.knightsPlayed,longestRoadLength:longestRoadLength(s,i),hasLongestRoad:s.longestRoadHolder===i,hasLargestArmy:s.largestArmyHolder===i})),
-    ownResources:{...s.players[p]!.resources},ownDevelopmentCards:structuredClone(s.players[p]!.devCards),buildings:structuredClone(s.buildings),roads:structuredClone(s.roads),    board:structuredClone(s.board),robberTile:s.robberTile,tradeOffer:structuredClone(s.tradeOffer),legalActions:legalActions(s,playerId),winnerId:s.winner===null?null:s.players[s.winner]!.id,lastRoll:s.lastRoll?([...s.lastRoll] as [number,number]):null};
+    ownResources:{...s.players[p]!.resources},ownTradeRatios:maritimeRatios(s,p),ownDevelopmentCards:structuredClone(s.players[p]!.devCards),buildings:structuredClone(s.buildings),roads:structuredClone(s.roads),    board:structuredClone(s.board),robberTile:s.robberTile,tradeOffer:structuredClone(s.tradeOffer),legalActions:legalActions(s,playerId),winnerId:s.winner===null?null:s.players[s.winner]!.id,lastRoll:s.lastRoll?([...s.lastRoll] as [number,number]):null};
 }
 export function replayGame(input:ReplayInput):GameState {let state=createGame(input.seed,input.settings);for(const action of input.actions)state=apply(state,action).state;return state;}
 export function legalActions(state:GameState,playerId:string):GameAction[]{return generateLegalActions(state,playerId);}
